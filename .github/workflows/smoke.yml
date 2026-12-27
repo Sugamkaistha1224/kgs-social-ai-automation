@@ -1,0 +1,44 @@
+name: KGS media smoke test
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'kgs.py'
+      - 'requirements.txt'
+      - 'assets/**'
+      - 'data/topics.json'
+      - 'tests/**'
+      - '.github/workflows/smoke.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends ffmpeg espeak-ng fonts-noto-core fonts-dejavu-core libraqm0
+          pip install -r requirements.txt
+          python -m unittest discover -s tests
+      - name: Render Hindi narration and image without publishing
+        run: |
+          python - <<'PY'
+          import kgs, datetime, pathlib
+          date=datetime.date(2026,12,28)
+          for slot in ['morning','afternoon']:
+              media, cover, caption=kgs.render(date,slot,pathlib.Path('out/smoke')/slot)
+              print(media, caption[:80])
+          PY
+          ffprobe -v error -show_entries stream=codec_name,width,height -show_entries format=duration out/smoke/morning/reel.mp4
+          ffmpeg -hide_banner -i out/smoke/morning/reel.mp4 -af volumedetect -vn -f null -
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kgs-hindi-media-smoke-test
+          path: out/smoke/
+          retention-days: 2
