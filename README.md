@@ -43,3 +43,6 @@ The repo is designed for dry-run and production gating. It does not create an In
 - https://cloudinary.com/pricing
 - https://ai.google.dev/gemini-api/docs/pricing
 - https://vercel.com/docs/plans/hobby
+
+## Free project dashboard via GitHub Pages
+This public repository includes the same token-free static dashboard in `docs/`. To enable it, go to Settings → Pages → Build and deployment → Deploy from a branch → `main` and `/docs`, then Save. It displays the public status log and links to the workflow. Do not publish secrets. Anyone can see the public repository identity and status rows; choose private hosting and import the log locally if that is not acceptable. The `dashboard/` folder remains Vercel-ready for an appropriate plan.
