@@ -1,0 +1,86 @@
+name: KGS Social AI
+on:
+  schedule:
+    - cron: '30 2 * * *'
+    - cron: '30 7 * * *'
+    - cron: '30 14 * * *'
+  workflow_dispatch:
+    inputs:
+      slot:
+        description: 'IST posting slot'
+        required: true
+        type: choice
+        options: [morning, afternoon, evening]
+      publish:
+        description: 'Publish rather than generate preview (requires repository gates)'
+        type: boolean
+        default: false
+permissions:
+  contents: write
+concurrency:
+  group: kgs-social-publisher
+  cancel-in-progress: false
+jobs:
+  render:
+    if: github.event_name == 'workflow_dispatch' || vars.GENERATE_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install renderer
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends ffmpeg espeak-ng fonts-noto-core fonts-dejavu-core libraqm0
+          python -m pip install -r requirements.txt
+          git config user.name 'KGS Social AI'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+      - name: Generate and publish if enabled
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          TRIGGER_SCHEDULE: ${{ github.event.schedule }}
+          MANUAL_SLOT: ${{ inputs.slot }}
+          MANUAL_PUBLISH: ${{ inputs.publish }}
+          PUBLISH_ENABLED: ${{ vars.PUBLISH_ENABLED }}
+          FREE_TIER_CONFIRMED: ${{ vars.FREE_TIER_CONFIRMED }}
+          GEMINI_FREE_CONFIRMED: ${{ vars.GEMINI_FREE_CONFIRMED }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
+          INSTAGRAM_ACCOUNT_ID: ${{ secrets.INSTAGRAM_ACCOUNT_ID }}
+          INSTAGRAM_EXPECTED_USERNAME: ${{ vars.INSTAGRAM_EXPECTED_USERNAME }}
+          META_API_VERSION: ${{ vars.META_API_VERSION }}
+          META_GRAPH_HOST: ${{ vars.META_GRAPH_HOST }}
+          CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
+          CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
+          CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
+        run: |
+          set -eu
+          if [ "$EVENT_NAME" = schedule ]; then
+            case "$TRIGGER_SCHEDULE" in
+              '30 2 * * *') SLOT=morning;;
+              '30 7 * * *') SLOT=afternoon;;
+              '30 14 * * *') SLOT=evening;;
+              *) exit 1;;
+            esac
+            if [ "$PUBLISH_ENABLED" = true ]; then WANT_PUBLISH=true; else WANT_PUBLISH=false; fi
+          else
+            SLOT="$MANUAL_SLOT"
+            WANT_PUBLISH="$MANUAL_PUBLISH"
+          fi
+          if [ "$WANT_PUBLISH" = true ]; then
+            python kgs.py --slot "$SLOT" --publish
+          else
+            python kgs.py --slot "$SLOT"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kgs-media-${{ github.run_id }}
+          path: out/
+          retention-days: 2
+          if-no-files-found: ignore
