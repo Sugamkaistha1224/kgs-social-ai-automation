@@ -1,6 +1,7 @@
 """KGS Social AI: deterministic source-backed content, local media and guarded Instagram publishing."""
 import argparse, datetime as dt, hashlib, json, os, pathlib, subprocess, sys, time, re, secrets
 from zoneinfo import ZoneInfo
+from urllib.parse import urlsplit, unquote
 from PIL import Image, ImageDraw, ImageFont, features
 import requests
 
@@ -144,9 +145,31 @@ def required(name):
     if not v: raise RuntimeError("Missing configuration: "+name)
     return v
 
+def cloud_credentials():
+    combined=os.getenv("CLOUDINARY_URL","").strip()
+    if combined:
+        # The GitHub secret should contain the URL only, not CLOUDINARY_URL=.
+        if combined.startswith("CLOUDINARY_URL="):
+            combined=combined.split("=",1)[1]
+        try:
+            parsed=urlsplit(combined)
+            cloud=parsed.hostname or ""
+            key=unquote(parsed.username or "")
+            secret=unquote(parsed.password or "")
+            if parsed.scheme!="cloudinary" or parsed.port is not None or parsed.path not in ("","/") or parsed.query or parsed.fragment:
+                raise ValueError()
+        except ValueError:
+            raise RuntimeError("Invalid Cloudinary environment variable format") from None
+    else:
+        cloud=required("CLOUDINARY_CLOUD_NAME")
+        key=required("CLOUDINARY_API_KEY")
+        secret=required("CLOUDINARY_API_SECRET")
+    if not re.fullmatch(r"[A-Za-z0-9_-]+",cloud) or not re.fullmatch(r"[0-9]+",key) or not re.fullmatch(r"[A-Za-z0-9_-]+",secret):
+        raise RuntimeError("Invalid Cloudinary credential format")
+    return cloud,(key,secret)
+
 def cloud_check():
-    cloud=required("CLOUDINARY_CLOUD_NAME")
-    auth=(required("CLOUDINARY_API_KEY"),required("CLOUDINARY_API_SECRET"))
+    cloud,auth=cloud_credentials()
     usage=checked(requests.get(f"https://api.cloudinary.com/v1_1/{cloud}/usage",auth=auth,timeout=20))
     credits=usage.get("credits",{})
     # If provider does not expose a verifiable limit, fail closed.
