@@ -1,4 +1,5 @@
 name: Check Instagram connection
+# Verify rotated credentials without publishing media.
 on:
   workflow_dispatch:
   push:
