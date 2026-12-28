@@ -226,8 +226,16 @@ def check_connection():
     print("Verified Instagram account identity. No content published.")
     try:
         cloud_check()
+    except RuntimeError as exc:
+        # Only fixed, non-secret diagnostics are allowed in public CI logs.
+        msg=str(exc)
+        if msg in ("Invalid Cloudinary environment variable format","Invalid Cloudinary credential format","Cannot verify sufficient Cloudinary free quota","Provider returned an error") or re.fullmatch(r"Provider HTTP [0-9]{3}",msg) or msg in ("Missing configuration: CLOUDINARY_CLOUD_NAME","Missing configuration: CLOUDINARY_API_KEY","Missing configuration: CLOUDINARY_API_SECRET"):
+            print("Cloudinary check: "+msg,file=sys.stderr)
+        else:
+            print("Cloudinary check: unclassified error",file=sys.stderr)
+        raise SystemExit(1) from None
     except Exception:
-        print("Cloudinary credentials or verified free quota missing.",file=sys.stderr)
+        print("Cloudinary check: request or quota response could not be validated",file=sys.stderr)
         raise SystemExit(1) from None
     print("Cloudinary credentials and free quota verified. No media uploaded.")
 
