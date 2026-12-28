@@ -12,19 +12,21 @@ Free-tier-first, faceless Hindi educational media pipeline. Generate two short r
 ## GitHub configuration
 Settings → Secrets and variables → Actions → **Secrets**
 - INSTAGRAM_ACCESS_TOKEN
-- INSTAGRAM_ACCOUNT_ID (numeric)
+- INSTAGRAM_ACCOUNT_ID (optional numeric override; Unified Login automatically discovers the authorized @kaisthagroups account)
 - CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET
 - GEMINI_API_KEY (optional)
 
 **Variables**
-- INSTAGRAM_EXPECTED_USERNAME (exact verified username)
-- META_API_VERSION (version from your Meta developer dashboard, e.g. vXX.0 — replace example)
-- META_GRAPH_HOST (graph.instagram.com for Instagram Login, graph.facebook.com for Unified/Facebook Login)
+- INSTAGRAM_EXPECTED_USERNAME (optional override; defaults to kaisthagroups)
+- META_API_VERSION (optional override; defaults to v27.0 for current Unified Login documentation, use a supported version)
+- META_GRAPH_HOST (optional override; defaults to graph.facebook.com for Unified Login)
 - GEMINI_MODEL (optional free-eligible model identifier)
 - GEMINI_FREE_CONFIRMED = true only if you verified free model/key with no paid billing
 - GENERATE_ENABLED = false to pause scheduled generation; otherwise enabled by default
 - PUBLISH_ENABLED = false initially
 - FREE_TIER_CONFIRMED = false initially; only turn true after checking all accounts and Actions spending limits
+
+Run Actions → Check Instagram connection → Run workflow to verify the authorized account and Cloudinary quota without uploading media or publishing. No token value or numeric account ID is printed. A successful connection check does not guarantee publishing permissions; a single controlled publish test is still required.
 
 Workflow schedules now generate previews by default, unless GENERATE_ENABLED is false. Publishing remains disabled unless PUBLISH_ENABLED and FREE_TIER_CONFIRMED both equal true and credentials are available. First run Actions → KGS Social AI → Run workflow, choose a slot, leave Publish unchecked. Download the media artifact and review audio, text, privacy, and logo. Repeat for afternoon and evening. Test publishing a single approved preview only after the Instagram account is authorized; set FREE_TIER_CONFIRMED and PUBLISH_ENABLED true, then select Publish. Once successful, enable GENERATE_ENABLED. The system is designed to run without daily prompts. GitHub schedule can be delayed, and public repos can be disabled after 60 days of inactivity. Fix any branch protection preventing safe log commits before enabling publishing; the workflow fails before publication if it can't persist its intent.
 
