@@ -13,7 +13,8 @@ Free-tier-first, faceless Hindi educational media pipeline. Generate two short r
 Settings → Secrets and variables → Actions → **Secrets**
 - INSTAGRAM_ACCESS_TOKEN
 - INSTAGRAM_ACCOUNT_ID (optional numeric override; Unified Login automatically discovers the authorized @kaisthagroups account)
-- CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET
+- CLOUDINARY_URL (recommended single secret in the form cloudinary://API_KEY:API_SECRET@CLOUD_NAME; replace all placeholders with actual values)
+- Alternatively, CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET (used when CLOUDINARY_URL is not configured)
 - GEMINI_API_KEY (optional)
 
 **Variables**
