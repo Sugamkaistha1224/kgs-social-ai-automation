@@ -166,15 +166,50 @@ def cleanup(asset,cloud,auth):
     _,pid,kind=asset; ts=str(int(time.time())); sig=hashlib.sha1(f"public_id={pid}&timestamp={ts}{auth[1]}".encode()).hexdigest()
     checked(requests.post(f"https://api.cloudinary.com/v1_1/{cloud}/{kind}/destroy",data={"public_id":pid,"timestamp":ts,"api_key":auth[0],"signature":sig},timeout=30))
 
-def publish(media,cover,text,record):
-    token=required("INSTAGRAM_ACCESS_TOKEN"); account=required("INSTAGRAM_ACCOUNT_ID"); version=required("META_API_VERSION")
-    if not re.fullmatch(r"v\d+\.\d+",version) or not account.isdigit(): raise RuntimeError("Invalid Instagram configuration")
-    host=required("META_GRAPH_HOST")
-    if host not in ("graph.instagram.com","graph.facebook.com"): raise RuntimeError("Invalid Meta API host")
+def instagram_connection():
+    token=required("INSTAGRAM_ACCESS_TOKEN")
+    account=os.getenv("INSTAGRAM_ACCOUNT_ID","").strip()
+    version=os.getenv("META_API_VERSION") or "v27.0"
+    host=os.getenv("META_GRAPH_HOST") or "graph.facebook.com"
+    expected=(os.getenv("INSTAGRAM_EXPECTED_USERNAME") or "kaisthagroups").lower()
+    if not re.fullmatch(r"v\d+\.\d+",version) or (account and not account.isdigit()):
+        raise RuntimeError("Invalid Instagram configuration")
+    if host not in ("graph.instagram.com","graph.facebook.com"):
+        raise RuntimeError("Invalid Meta API host")
     base=f"https://{host}/{version}"; headers={"Authorization":"Bearer "+token}
-    # Verify the token is valid for the chosen account before uploading.
+    if not account:
+        if host=="graph.facebook.com":
+            assigned=checked(requests.get(f"{base}/me/assigned_instagram_accounts",headers=headers,params={"fields":"id,username","limit":100},timeout=30))
+            matches=[str(item.get("id","")) for item in assigned.get("data",[]) if item.get("username","").lower()==expected]
+            if len(matches)!=1 or not matches[0].isdigit():
+                raise RuntimeError("Expected Instagram account not found; verify authorization")
+            account=matches[0]
+        else:
+            me=checked(requests.get(f"{base}/me",headers=headers,params={"fields":"user_id,username"},timeout=30))
+            account=str(me.get("user_id") or me.get("id") or "")
+            if not account.isdigit() or me.get("username","").lower()!=expected:
+                raise RuntimeError("Instagram identity mismatch")
     me=checked(requests.get(f"{base}/{account}",headers=headers,params={"fields":"id,username"},timeout=30))
-    if str(me.get("id"))!=account or me.get("username","").lower()!=required("INSTAGRAM_EXPECTED_USERNAME").lower(): raise RuntimeError("Instagram identity mismatch")
+    if str(me.get("id"))!=account or me.get("username","").lower()!=expected:
+        raise RuntimeError("Instagram identity mismatch")
+    return base,headers,account
+
+def check_connection():
+    try:
+        instagram_connection()
+    except Exception:
+        print("Instagram connection failed. Check token, permissions and account assignment.",file=sys.stderr)
+        raise SystemExit(1) from None
+    print("Verified Instagram account identity. No content published.")
+    try:
+        cloud_check()
+    except Exception:
+        print("Cloudinary credentials or verified free quota missing.",file=sys.stderr)
+        raise SystemExit(1) from None
+    print("Cloudinary credentials and free quota verified. No media uploaded.")
+
+def publish(media,cover,text,record):
+    base,headers,account=instagram_connection()
     cloud,auth=cloud_check()
     assets=[]
     try:
@@ -209,8 +244,13 @@ def publish(media,cover,text,record):
 
 def main():
     p=argparse.ArgumentParser()
-    p.add_argument("--slot",choices=SLOTS,required=True); p.add_argument("--date"); p.add_argument("--publish",action="store_true"); p.add_argument("--visual-test",action="store_true")
-    args=p.parse_args(); date=dt.date.fromisoformat(args.date) if args.date else dt.datetime.now(ZoneInfo("Asia/Kolkata")).date()
+    p.add_argument("--slot",choices=SLOTS); p.add_argument("--check-connection",action="store_true"); p.add_argument("--date"); p.add_argument("--publish",action="store_true"); p.add_argument("--visual-test",action="store_true")
+    args=p.parse_args()
+    if args.check_connection:
+        if args.publish or args.visual_test: p.error("Connection check cannot publish or render")
+        check_connection(); return
+    if not args.slot: p.error("--slot is required for media generation")
+    date=dt.date.fromisoformat(args.date) if args.date else dt.datetime.now(ZoneInfo("Asia/Kolkata")).date()
     identifier=f"{date}-{args.slot}"; old=next((r for r in ledger()["records"] if r["id"]==identifier),None)
     if old and old["status"] in ("published","publish_pending"):
         print("Already published or publication uncertain; skipped."); return
