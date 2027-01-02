@@ -135,6 +135,15 @@
       "title": "एज कंप्यूटिंग",
       "time": "20:00",
       "caption": "एज कंप्यूटिंग ✨\n• कुछ गणना डेटा स्रोत के पास होती है।\n• इससे नेटवर्क पर निर्भरता घट सकती है।\n• स्थानीय संसाधन सीमित हो सकते हैं।\n\nऔर जानें: https://www.kaisthagroups.com\nhttps://www.kaisthagroups.com\nhttps://sugamkaistha.vercel.app/\n\n#KaisthaGroups #HindiTech #AI #TechEducation #EdgeComputing"
+    },
+    {
+      "id": "2027-01-02-morning",
+      "date": "2027-01-02",
+      "slot": "morning",
+      "status": "preview",
+      "title": "चित्र से लिखावट पहचान",
+      "time": "08:00",
+      "caption": "चित्र से लिखावट पहचान ✨\n• ओसीआर चित्र से टेक्स्ट निकालने का प्रयास करता है।\n• धुंधली तस्वीर और लिखावट कठिन हो सकती है।\n• निकाले गए शब्दों को मूल चित्र से जाँचें।\n\nऔर जानें: https://www.kaisthagroups.com\nhttps://www.kaisthagroups.com\nhttps://sugamkaistha.vercel.app/\n\n#KaisthaGroups #HindiTech #AI #TechEducation #OCR"
     }
   ]
 }
